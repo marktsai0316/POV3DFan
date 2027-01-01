@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風扇全息顯示模擬器</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="stage" aria-label="模擬畫面">
+    <div class="stage-bar">
+      <h1>風扇全息顯示模擬器</h1>
+      <div class="seg" id="view" role="group" aria-label="觀看方式">
+        <button type="button" data-v="eye">人眼所見</button>
+        <button type="button" data-v="cam">高速攝影 1/100</button>
+        <button type="button" data-v="steady">長曝光</button>
+        <button type="button" data-v="source">原圖</button>
+      </div>
+    </div>
+    <div class="screen"><canvas id="gl" role="img" aria-label="旋轉 LED 顯示的模擬影像"></canvas></div>
+    <p class="caption" id="caption"></p>
+    <div class="seg" id="content" role="group" aria-label="顯示內容">
+      <button type="button" data-v="knot">立體環結</button>
+      <button type="button" data-v="cube">立方體</button>
+      <button type="button" data-v="text">文字</button>
+      <button type="button" data-v="test">測試圖</button>
+      <button type="button" data-v="image" id="pick">載入圖片…</button>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="參數與結果">
+    <div id="findings" aria-live="polite"></div>
+    <dl class="stats" id="stats"></dl>
+
+    <form id="form">
+      <label class="full">LED 種類<select name="led"></select></label>
+      <label>臂數<select name="arms"><option>1</option><option>2</option><option>4</option></select></label>
+      <label>交錯倍數<select name="interlace"><option>1</option><option>2</option><option>4</option></select></label>
+      <label class="full">轉速 <output for="rpm"></output><input type="range" name="rpm" min="300" max="2400" step="50"></label>
+      <label class="full">直徑 <output for="diameter"></output><input type="range" name="diameter" min="150" max="500" step="10"></label>
+      <label class="full">每圈角度格數 <output for="slices"></output><input type="range" name="slices" min="30" max="720" step="10"></label>
+      <label>SPI 時脈<select name="mhz"><option value="8">8 MHz</option><option value="12">12 MHz</option><option value="20">20 MHz</option><option value="24">24 MHz</option></select></label>
+      <label>資料線<select name="lines"><option value="1">1 條</option><option value="2">2 條</option></select></label>
+      <label class="full check"><input type="checkbox" name="comp"> 內圈亮度補償</label>
+    </form>
+  </section>
+
+  <section class="compare">
+    <h2>配置比較</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>配置</th><th>LED</th><th>總燈數</th><th>同心圓</th><th>每圈格數</th><th>更新率</th><th>亮度</th><th>LED 峰值電流</th><th><span class="sr">套用</span></th></tr></thead>
+      <tbody id="presets"></tbody>
+    </table></div>
+    <p class="note">亮度、發光面大小和風阻是粗估值，適合比較配置，不能代替實測。畫面亮度已按各配置拉平，實際明暗請看表中的亮度。「人眼所見」用 35 ms 的殘影時間近似；螢幕本身的更新率也會限制閃爍的真實度。低更新率的設定會閃爍，對光敏感的人請改用長曝光。</p>
+  </section>
+</main>
+<script src="sim-core.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
