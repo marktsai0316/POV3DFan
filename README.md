@@ -2,6 +2,27 @@
 
 旋轉的 LED 臂利用視覺殘影畫出懸浮影像。目前階段是電腦模擬，還沒有韌體。
 
+![POV3DFan 模擬器介面](docs/images/simulator.png)
+
+## 模擬畫面
+
+以下都是模擬器算出的影像，不是實機照片。
+
+### 觀看方式（建議原型）
+
+| 人眼所見 | 高速攝影 1/100 | 長曝光 |
+|---|---|---|
+| ![殘影疊加成完整的立體環結](docs/images/view-eye.png) | ![四支臂掃過時留下的短暫光跡](docs/images/view-camera.png) | ![測試圖的色環、灰階與放射線](docs/images/view-long-exposure.png) |
+
+### 不同 LED 的清晰度（長曝光）
+
+| 原圖 | 建議原型 | WS2812B 對照 | 自製 PCB 進階版 |
+|---|---|---|---|
+| ![原圖文字](docs/images/compare-source.png) | ![大字清楚，小字難辨](docs/images/compare-apa102.png) | ![文字明顯糊成色塊](docs/images/compare-ws2812b.png) | ![大字與時間都清楚](docs/images/compare-pcb.png) |
+| | 54 圈 × 360 格 | 38 圈 × 46 格 | 108 圈 × 279 格 |
+
+建議原型的大字清楚，但像時間那麼小的字不容易讀。中心的缺口是輪轂，那裡沒有 LED，重要內容要避開。
+
 ## 使用模擬器
 
 直接用 Chrome 或 Edge 開啟 `index.html`，不需要安裝任何東西。計算測試：`node --test`。
@@ -11,6 +32,7 @@
 | `sim-core.js` | 物理計算、LED 規格、預設配置 |
 | `app.js` | WebGL 殘影模擬與介面 |
 | `content.js` | 示範影像與圖片載入 |
+| `REFERENCES.md` | GitHub 相關專案整理 |
 
 ## 建議原型（直徑 30 cm）
 
