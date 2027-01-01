@@ -20,7 +20,7 @@
   precision highp float;
   const float TAU = 6.28318530718;
   uniform sampler2D uImg;
-  uniform float uPx, uR, uPitch, uAp, uSlices, uT, uOmega, uRotor, uWindow, uEye, uGain, uPwm, uPwmPhase, uLod;
+  uniform float uPx, uR, uHub, uPitch, uAp, uSlices, uT, uOmega, uRotor, uWindow, uEye, uGain, uPwm, uPwmPhase, uLod;
   uniform int uN, uArms, uMode;      // uMode 0 人眼、1 攝影機、2 長曝光、3 原圖
   uniform vec4 uOff;
   uniform bool uComp;
@@ -90,7 +90,7 @@
           float along = dot(p, e), side = abs(dot(p, vec2(-e.y, e.x)));
           if (along > 0.0 && along < uR && side < 3.0) c += 0.035;
         }
-        if (length(p) < 13.0) c += 0.05;
+        if (length(p) < uHub - 2.0) c += 0.05;
       }
     }
     o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1);
@@ -136,7 +136,7 @@
     gl.viewport(0, 0, px, px);
 
     const f = (k, v) => gl.uniform1f(U[k], v);
-    f('uPx', px); f('uR', d.R); f('uPitch', d.led.pitch); f('uAp', d.led.aperture);
+    f('uPx', px); f('uR', d.R); f('uHub', d.hub); f('uPitch', d.led.pitch); f('uAp', d.led.aperture);
     f('uSlices', d.slices); f('uT', d.T); f('uOmega', d.omega);
     f('uRotor', (simT / d.T % 1) * 2 * Math.PI);
     f('uPwm', d.led.pwm); f('uPwmPhase', simT * d.led.pwm % 1);
@@ -170,11 +170,11 @@
     if (!SimCore.validInterlace(cfg.arms, cfg.interlace)) cfg.interlace = cfg.arms;
     d = SimCore.compute(cfg);
 
-    for (const k of ['led', 'arms', 'interlace', 'rpm', 'diameter', 'slices', 'mhz', 'lines']) form.elements[k].value = cfg[k];
+    for (const k of ['led', 'arms', 'interlace', 'rpm', 'diameter', 'hub', 'slices', 'mhz', 'lines']) form.elements[k].value = cfg[k];
     form.elements.comp.checked = cfg.comp;
     form.elements.mhz.disabled = !d.led.clocked;
     const out = (k, t) => { form.querySelector(`output[for=${k}]`).textContent = t; };
-    out('rpm', `${cfg.rpm} RPM`); out('diameter', `${cfg.diameter / 10} cm`);
+    out('rpm', `${cfg.rpm} RPM`); out('diameter', `${cfg.diameter / 10} cm`); out('hub', `${cfg.hub} mm`);
     out('slices', d.capped ? `${cfg.slices}，實際 ${d.slices}` : cfg.slices);
 
     $('findings').replaceChildren(...SimCore.findings(cfg, d).map(x => el('p', x.text, x.level)));
@@ -182,6 +182,7 @@
       ['更新率', `${d.ringHz.toFixed(1)} Hz`],
       ['同心圓', `${d.rings} 圈，間距 ${d.ringPitch.toFixed(2)} mm`],
       ['LED', `每臂 ${d.perArm}，共 ${d.total} 顆`],
+      ['中心黑洞直徑', `${d.holeDiameter.toFixed(0)} mm`],
       ['每圈格數上限', `${d.maxSlices}`],
       ['單次傳輸', `${(d.tUpdate * 1e6).toFixed(0)} µs`],
       ['最外圈每格', `${d.tipArc.toFixed(1)} mm`],

@@ -16,13 +16,12 @@
   };
 
   const PRESETS = {
-    rec: { name: '建議原型', led: 'apa102_2020', arms: 4, interlace: 2, rpm: 1200, lines: 2, mhz: 20, slices: 360, diameter: 300 },
-    simple: { name: '兩臂簡化版', led: 'apa102_5050', arms: 2, interlace: 2, rpm: 1500, lines: 1, mhz: 20, slices: 360, diameter: 300 },
-    ws: { name: 'WS2812B 對照', led: 'ws2812b', arms: 2, interlace: 2, rpm: 900, lines: 1, mhz: 20, slices: 360, diameter: 300 },
-    fine: { name: '自製 PCB 進階版', led: 'pcb_2020', arms: 4, interlace: 2, rpm: 1200, lines: 2, mhz: 20, slices: 360, diameter: 300 },
+    rec: { name: '建議原型', led: 'apa102_2020', arms: 4, interlace: 2, rpm: 1200, lines: 2, mhz: 20, slices: 360, diameter: 300, hub: 15 },
+    simple: { name: '兩臂簡化版', led: 'apa102_5050', arms: 2, interlace: 2, rpm: 1500, lines: 1, mhz: 20, slices: 360, diameter: 300, hub: 15 },
+    ws: { name: 'WS2812B 對照', led: 'ws2812b', arms: 2, interlace: 2, rpm: 900, lines: 1, mhz: 20, slices: 360, diameter: 300, hub: 15 },
+    fine: { name: '自製 PCB 進階版', led: 'pcb_2020', arms: 4, interlace: 2, rpm: 1200, lines: 2, mhz: 20, slices: 360, diameter: 300, hub: 15 },
   };
 
-  const HUB_RADIUS = 15;    // mm，中心放馬達軸與電路，沒有燈
   const ARM_WIDTH = 0.010;  // m，估算風阻用
   const DRAG_CD = 1.5;      // 扁平臂面的阻力係數，粗估
   const AIR = 1.2;          // kg/m³
@@ -47,11 +46,13 @@
     const led = LEDS[cfg.led];
     const interlace = validInterlace(cfg.arms, cfg.interlace) ? cfg.interlace : 1;
     const R = cfg.diameter / 2;
+    const hub = cfg.hub;   // mm，這個半徑以內不裝燈
     const maxOffset = led.pitch * (interlace - 1) / interlace;
-    const perArm = Math.floor((R - led.aperture / 2 - maxOffset - HUB_RADIUS) / led.pitch + 1e-9) + 1;
+    const perArm = Math.floor((R - led.aperture / 2 - maxOffset - hub) / led.pitch + 1e-9) + 1;
     const total = perArm * cfg.arms;
     const rings = perArm * interlace;
     const ringPitch = led.pitch / interlace;
+    const innerLed = R - led.aperture / 2 - maxOffset - (perArm - 1) * led.pitch;
 
     const revHz = cfg.rpm / 60;
     const T = 1 / revHz;
@@ -67,9 +68,10 @@
     const tipSpeed = omega * Rm;
     const peakA = total * led.mA / 1000;
     return {
-      led, interlace, R, hub: HUB_RADIUS, perArm, total, rings, ringPitch,
+      led, interlace, R, hub, innerLed, perArm, total, rings, ringPitch,
       revHz, T, omega, ringHz, perLine, tUpdate, maxSlices, slices,
       capped: slices < cfg.slices,
+      holeDiameter: 2 * innerLed - led.aperture,  // mm，中心看得到的黑洞
       tipArc: 2 * Math.PI * R / slices,           // mm，最外圈一格的弧長
       tipSpeed,
       tipG: omega * omega * Rm / 9.81,
@@ -92,9 +94,10 @@
     if (d.rings < 45) add('warn', `只有 ${d.rings} 個同心圓，細節和小字會糊掉。`);
     if (d.tipSpeed > 25) add('bad', `外緣速度 ${d.tipSpeed.toFixed(0)} m/s，超過本模擬器設的 25 m/s 原型上限。請降低轉速或直徑。`);
     if (d.led.pwm < 3000) add('warn', `LED 亮度調變只有約 ${(d.led.pwm / 1000).toFixed(0)} kHz，快速移動時暗色會斷成虛線。`);
+    if (d.hub < 10) add('warn', `圓心半徑 ${d.hub} mm 放不下馬達和電路板，必須裝在燈臂後方。`);
     if (!out.length) add('ok', '更新率、角度格數和外緣速度都在目標範圍內。');
     return out;
   }
 
-  return { LEDS, PRESETS, HUB_RADIUS, validInterlace, armOffset, updateTime, compute, findings };
+  return { LEDS, PRESETS, validInterlace, armOffset, updateTime, compute, findings };
 });

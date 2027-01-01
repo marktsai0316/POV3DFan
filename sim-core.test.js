@@ -31,8 +31,8 @@ test('所有 LED 都落在輪轂與外緣之間', () => {
   for (const led of Object.keys(C.LEDS))
     for (const arms of [1, 2, 4])
       for (const interlace of [1, 2, 4])
-        for (const diameter of [150, 300, 500]) {
-          const d = C.compute({ ...C.PRESETS.rec, led, arms, interlace, diameter });
+        for (const [diameter, hub] of [[150, 5], [150, 40], [300, 5], [300, 15], [500, 40]]) {
+          const d = C.compute({ ...C.PRESETS.rec, led, arms, interlace, diameter, hub });
           for (let a = 0; a < arms; a++) {
             const outer = d.R - d.led.aperture / 2 - C.armOffset(a, d.interlace) * d.led.pitch;
             const inner = outer - (d.perArm - 1) * d.led.pitch;
@@ -40,6 +40,17 @@ test('所有 LED 都落在輪轂與外緣之間', () => {
             assert.ok(outer <= d.R);
           }
         }
+});
+
+test('縮小圓心會多裝燈並縮小黑洞', () => {
+  const big = C.compute(C.PRESETS.rec);
+  const cfg = { ...C.PRESETS.rec, hub: 5 }, small = C.compute(cfg);
+  near(big.holeDiameter, 31.8, 1e-9);     // 2 × (16.7 - 0.8)
+  assert.equal(small.perArm, 29);         // (146.7 - 5) / 5 = 28.34
+  assert.equal(small.total, 116);
+  near(small.holeDiameter, 11.8, 1e-9);   // 2 × (6.7 - 0.8)
+  assert.equal(small.slices, 360);
+  assert.ok(C.findings(cfg, small).some(f => f.text.includes('燈臂後方')));
 });
 
 test('交錯後的同心圓等距且不重複', () => {
