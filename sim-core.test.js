@@ -92,6 +92,16 @@ test('圓心太小時提示燈條互卡', () => {
   assert.ok(jam(6, 6) && !jam(6, 7));
 });
 
+test('背景遮擋比例與過亮提示', () => {
+  const d = C.compute(C.PRESETS.rec);
+  near(d.blocked, 0.0764, 1e-4);          // 4 × 10 × 135 / (π × 150²)
+  const level = bg => C.findings({ ...C.PRESETS.rec, bg }, d)[0].level;
+  assert.equal(level(0), 'ok');
+  assert.equal(level(20), 'ok');
+  assert.equal(level(60), 'warn');        // 影像約 340 cd/m²
+  assert.equal(level(200), 'bad');
+});
+
 test('無法整除的交錯設定退回不交錯', () => {
   assert.equal(C.compute({ ...C.PRESETS.rec, arms: 2, interlace: 4 }).interlace, 1);
 });

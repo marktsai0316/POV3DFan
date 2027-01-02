@@ -26,7 +26,7 @@
     fine: { name: '自製 PCB 進階版', led: 'pcb_2020', arms: 4, interlace: 2, rpm: 1200, lines: 2, mhz: 20, slices: 360, diameter: 300, hub: 15 },
   };
 
-  const ARM_WIDTH = 0.010;  // m，估算風阻用
+  const ARM_WIDTH = 0.010;  // m，估算風阻與背景遮擋用
   const DRAG_CD = 1.5;      // 扁平臂面的阻力係數，粗估
   const AIR = 1.2;          // kg/m³
   const VOLT = 5;
@@ -82,6 +82,9 @@
       tipSpeed,
       tipG: omega * omega * Rm / 9.81,
       forcePerGram: 0.001 * omega * omega * Rm,   // N，外緣每差 1 g 的離心力
+      armWidth: ARM_WIDTH * 1000,                 // mm
+      // 燈臂平均擋住圓面內多少背景，不含中心的馬達與圓心
+      blocked: cfg.arms * ARM_WIDTH * 1000 * (R - hub) / (Math.PI * R * R),
       peakA, peakW: peakA * VOLT,
       typA: peakA * 0.3,
       nits: cfg.arms * led.cd / (2 * Math.PI * Rm * led.pitch / 1000),
@@ -104,6 +107,9 @@
     // 5 mm 寬燈條不互卡時，內端離軸心至少 2.5/tan(180°/臂數)，再加半個燈距 2.5 mm
     const minHub = Math.ceil(2.5 / Math.tan(Math.PI / cfg.arms) + 2.5 - 1e-9);
     if (d.hub < minHub) add('warn', `${cfg.arms} 支臂時，5 mm 寬的燈條會在中心互相卡住，圓心半徑至少要約 ${minHub} mm。`);
+    // cfg.bg：背景中白色處的亮度 cd/m²，沒有背景時為 0。門檻是自訂的經驗值
+    if (cfg.bg > d.nits / 3) add('bad', '背景太亮，影像會像鬼影。請調暗環境，或讓後方變成深色。');
+    else if (cfg.bg > d.nits / 10) add('warn', '背景偏亮，影像的暗部和深色會被沖淡。');
     if (!out.length) add('ok', '更新率、角度格數和外緣速度都在目標範圍內。');
     return out;
   }

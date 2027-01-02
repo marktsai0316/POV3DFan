@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cfg = { ...SimCore.PRESETS.rec, comp: true };
-  const ui = { view: calm ? 'steady' : 'eye', content: 'knot', slow: 100 };
+  const ui = { view: calm ? 'steady' : 'eye', content: 'knot', slow: 100, bg: 'none', lum: 13 };
   let d = SimCore.compute(cfg);
 
   // ---------- WebGL ----------
@@ -23,6 +23,8 @@
   uniform float uPx, uR, uHub, uPitch, uAp, uSlices, uT, uOmega, uRotor, uWindow, uEye, uGain, uPwm, uPwmPhase, uLod;
   uniform int uN, uArms, uMode;      // uMode 0 人眼、1 攝影機、2 長曝光、3 原圖
   uniform float uOff[6];
+  uniform sampler2D uBg;
+  uniform float uBgLum, uView, uArmW;  // 背景亮度以畫面白色的線性值表示，0 代表沒有背景
   uniform bool uComp;
   out vec4 o;
 
@@ -74,13 +76,13 @@
   }
 
   void main(){
-    vec2 p = (gl_FragCoord.xy / uPx - 0.5) * 2.0 * uR * 1.03;
+    vec2 p = (gl_FragCoord.xy / uPx - 0.5) * 2.0 * uR * uView;
     vec3 c = vec3(0);
     if (uMode == 3) {
       float r = length(p);
       if (r < uR) c = src(atan(p.y, p.x), r, 0.0);
     } else {
-      float s = 2.0 * uR * 1.03 / uPx * 0.25;
+      float s = 2.0 * uR * uView / uPx * 0.25;
       c = 0.25 * (light(p + s * vec2(1, .4)) + light(p + s * vec2(-.4, 1)) + light(p + s * vec2(-1, -.4)) + light(p + s * vec2(.4, -1)));
       c *= uGain;
       if (uMode == 1) {
@@ -91,6 +93,23 @@
           if (along > 0.0 && along < uR && side < 3.0) c += 0.035;
         }
         if (length(p) < uHub - 2.0) c += 0.05;
+      }
+      if (uBgLum > 0.0) {
+        // 光只會相加：沒發光的地方透出背景，再扣掉燈臂和圓心擋住的部分
+        vec2 uv = gl_FragCoord.xy / uPx;
+        vec3 b = toLin(texture(uBg, vec2(uv.x, 1.0 - uv.y)).rgb) * uBgLum;
+        float r = length(p);
+        if (r < uHub - 2.0) b = vec3(0.003);
+        else if (r < uR) {
+          if (uMode == 1) {
+            for (int a = 0; a < uArms; a++){
+              float an = uRotor + float(a) * TAU / float(uArms);
+              vec2 e = vec2(cos(an), sin(an));
+              if (dot(p, e) > 0.0 && abs(dot(p, vec2(-e.y, e.x))) < uArmW * 0.5) b = vec3(0);
+            }
+          } else b *= max(0.0, 1.0 - float(uArms) * uArmW / (TAU * r));
+        }
+        c += b;
       }
     }
     o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1);
@@ -112,10 +131,26 @@
     gl.useProgram(prog);
     U = new Proxy({}, { get: (c, k) => c[k] ??= gl.getUniformLocation(prog, k) });
     gl.bindVertexArray(gl.createVertexArray());
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // 貼圖單元 1 放背景，0 放每個影格更新的影像
+    for (const unit of [gl.TEXTURE1, gl.TEXTURE0]) {
+      gl.activeTexture(unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    gl.uniform1i(U.uBg, 1);
+  }
+
+  function setBackground(kind) {
+    ui.bg = kind;
+    if (gl && kind !== 'none') {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, Content.background(kind));
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    refresh();
   }
 
   const EYE_TAU = 0.035;
@@ -149,6 +184,9 @@
     f('uEye', cam ? camTau : EYE_TAU);
     f('uGain', 0.75 / d.rimCoverage * (cam ? 3 * camTau / d.T : 1));
     f('uLod', Math.max(0, Math.log2(d.ringPitch / (2 * d.R / Content.canvas.width))));
+    // 影像的白色在畫面上是 0.75，對應 d.nits，背景照同一比例換算。有背景時視野拉遠，看得到四周
+    const shown = cfg.bg > 0 && ui.view !== 'source';
+    f('uBgLum', shown ? 0.75 * cfg.bg / d.nits : 0); f('uView', shown ? 1.25 : 1.03); f('uArmW', d.armWidth);
     gl.uniform1i(U.uN, d.perArm); gl.uniform1i(U.uArms, cfg.arms);
     gl.uniform1i(U.uMode, { eye: 0, cam: 1, steady: 2, source: 3 }[ui.view]);
     gl.uniform1i(U.uComp, cfg.comp ? 1 : 0);
@@ -172,6 +210,7 @@
     for (const o of form.elements.interlace.options) o.disabled = !SimCore.validInterlace(cfg.arms, +o.value);
     // 臂數改變後不能用的倍數，降到仍可用的最大值
     while (!SimCore.validInterlace(cfg.arms, cfg.interlace)) cfg.interlace--;
+    cfg.bg = ui.bg === 'none' ? 0 : 10 ** (ui.lum / 10);
     d = SimCore.compute(cfg);
 
     for (const k of ['led', 'arms', 'interlace', 'rpm', 'diameter', 'hub', 'slices', 'mhz', 'lines']) form.elements[k].value = cfg[k];
@@ -190,6 +229,7 @@
       ['每圈格數上限', `${d.maxSlices}`],
       ['單次傳輸', `${(d.tUpdate * 1e6).toFixed(0)} µs`],
       ['最外圈每格', `${d.tipArc.toFixed(1)} mm`],
+      ['燈臂擋住背景', `${(d.blocked * 100).toFixed(0)}%`],
       ['LED 電流', `峰值 ${d.peakA.toFixed(1)} A`],
       ['亮度（粗估）', `${Math.round(d.nits / 10) * 10} cd/m²`],
       ['外緣速度', `${d.tipSpeed.toFixed(1)} m/s`],
@@ -199,10 +239,13 @@
     ];
     $('stats').replaceChildren(...rows.map(([k, v]) => { const x = el('div'); x.append(el('dt', k), el('dd', v)); return x; }));
 
-    for (const g of ['view', 'content', 'slow'])
+    for (const g of ['view', 'content', 'slow', 'bg'])
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === String(ui[g]));
     $('slow').hidden = ui.view !== 'cam';
     $('word').hidden = ui.content !== 'word';
+    $('lum').hidden = ui.bg === 'none';
+    const place = [[3, '暗室'], [30, '夜間室內'], [100, '明亮室內'], [300, '窗邊'], [Infinity, '戶外']].find(x => cfg.bg <= x[0])[1];
+    $('lum').querySelector('output').textContent = `${cfg.bg.toFixed(0)} cd/m²，約${place}`;
     const secs = d.T * ui.slow;
     if (gl) $('caption').textContent = ui.view === 'cam'
       ? `時間放慢 ${ui.slow} 倍。實際轉一圈 ${(d.T * 1000).toFixed(0)} ms，這裡要 ${secs < 10 ? secs.toFixed(1) : secs.toFixed(0)} 秒。影像動畫維持正常速度。`
@@ -221,6 +264,19 @@
     const v = e.target.dataset.v;
     if (v === 'image') $('file').click();
     else if (v) { ui.content = v; refresh(); }
+  });
+  $('bg').addEventListener('click', e => {
+    const v = e.target.dataset.v;
+    if (v === 'photo') $('bgfile').click();
+    else if (v) setBackground(v);
+  });
+  $('lum').addEventListener('input', e => { ui.lum = +e.target.value; refresh(); });
+  $('bgfile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try { await Content.loadBackground(file); setBackground('photo'); }
+    catch { $('caption').textContent = `無法讀取「${file.name}」，請改用 PNG、JPG 或 WebP。`; }
   });
   $('word').addEventListener('input', e => Content.setWord(e.target.value));
   $('file').addEventListener('change', async e => {

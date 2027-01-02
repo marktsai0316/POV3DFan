@@ -203,8 +203,55 @@ const Content = (() => {
     },
   };
 
+  // ---------- 風扇後方的背景 ----------
+  const room = (() => {
+    const S = 1024, c = document.createElement('canvas');
+    c.width = c.height = S;
+    const g = c.getContext('2d');
+    const box = (x, y, w, h, color, r = 0) => { g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+    const fade = (x0, y0, x1, y1, a, b) => { const f = g.createLinearGradient(x0, y0, x1, y1); f.addColorStop(0, a); f.addColorStop(1, b); return f; };
+    g.filter = 'blur(1.5px)';
+    box(0, 0, S, 760, fade(0, 0, S, 300, '#cdbfa9', '#a89a86'));           // 牆
+    box(0, 760, S, 264, fade(0, 760, 0, S, '#7d5b3e', '#5c412c'));          // 地板
+    box(0, 744, S, 18, '#ece4d6');
+    box(70, 90, 270, 350, '#f3efe6', 6);                                     // 窗
+    box(86, 106, 238, 318, fade(0, 106, 0, 424, '#8fbfe8', '#e9f2f5'));
+    box(198, 106, 14, 318, '#f3efe6'); box(86, 258, 238, 14, '#f3efe6');
+    box(430, 120, 520, 400, '#6a4a32', 6);                                   // 書櫃
+    const books = ['#b5483a', '#2f6f8f', '#d9a441', '#3f7d57', '#e7dfd0', '#7a4b86', '#c9743a', '#34495e'];
+    for (let row = 0; row < 3; row++) {
+      const top = 136 + row * 128;
+      box(446, top, 488, 112, '#3d2a1c');
+      for (let x = 452, i = row * 3; x < 900; i++) {
+        const w = 18 + (i * 7) % 17, h = 70 + (i * 13) % 34;
+        box(x, top + 112 - h, w, h, books[(i * 5 + row) % books.length], 2);
+        x += w + (i % 6 === 5 ? 34 : 3);
+      }
+    }
+    box(250, 560, 560, 130, '#4f7480', 26);                                  // 沙發
+    box(226, 620, 608, 130, '#5d8794', 22);
+    box(200, 590, 70, 170, '#4f7480', 22); box(790, 590, 70, 170, '#4f7480', 22);
+    box(330, 590, 110, 90, '#e0a33e', 14); box(630, 590, 110, 90, '#c8553d', 14);
+    box(930, 470, 10, 280, '#3a3a3a'); box(884, 380, 102, 96, '#fff3cf', 12); // 立燈
+    g.filter = 'none';
+    const glow = g.createRadialGradient(935, 430, 20, 935, 430, 260);
+    glow.addColorStop(0, 'rgba(255,232,170,.55)'); glow.addColorStop(1, 'rgba(255,232,170,0)');
+    g.fillStyle = glow; g.fillRect(600, 100, 424, 660);
+    return c;
+  })();
+  let photo = null;
+
   return {
     canvas,
+    // 背景只在切換時上傳一次，不必每個影格重畫
+    background: kind => kind === 'room' ? room : photo,
+    async loadBackground(file) {
+      const img = await createImageBitmap(file), S = 1024, k = S / Math.min(img.width, img.height);
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      c.getContext('2d').drawImage(img, (S - img.width * k) / 2, (S - img.height * k) / 2, img.width * k, img.height * k);
+      photo = c;
+    },
     render(kind, t) {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, SIZE, SIZE);
