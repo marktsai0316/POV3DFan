@@ -10,9 +10,9 @@
 
 ### 示範影片
 
-[![示範影片：人眼所見的立體字](docs/images/demo-poster.jpg)](docs/demo.mp4)
+[![示範影片：人眼所見的立體字](docs/images/demo-poster.jpg)](https://github.com/user-attachments/assets/b901a420-a7b8-4e53-95c7-9aec8262c9c1)
 
-[觀看影片（MP4，31.5 秒，2.7 MB，無聲）](docs/demo.mp4)：立體字與立體環結、放慢 100 倍和 1000 倍、三種交錯配置，以及 WS2812B 和自製 PCB 的清晰度。
+[下載影片（MP4，31.5 秒，2.7 MB，無聲）](docs/demo.mp4)：立體字與立體環結、放慢 100 倍和 1000 倍、三種交錯配置，以及 WS2812B 和自製 PCB 的清晰度。
 
 ### 觀看方式（建議原型）
 
