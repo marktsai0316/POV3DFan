@@ -17,6 +17,7 @@ canvas { display: block; width: min(100%, 72vh); aspect-ratio: 1; }
 .caption { margin: 0; color: var(--muted); min-height: 1.6em; }
 
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg[hidden] { display: none; }
 button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
 button:hover { border-color: var(--muted); }
 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1c1503; }

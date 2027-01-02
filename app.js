@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cfg = { ...SimCore.PRESETS.rec, comp: true };
-  const ui = { view: calm ? 'steady' : 'eye', content: 'knot' };
+  const ui = { view: calm ? 'steady' : 'eye', content: 'knot', slow: 100 };
   let d = SimCore.compute(cfg);
 
   // ---------- WebGL ----------
@@ -118,15 +118,19 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
-  const EYE_TAU = 0.035, CAM_TAU = 0.003;
+  const EYE_TAU = 0.035;
+  // 高速攝影的光跡衰減時間（秒）。放得越慢，光跡越短，才看得到單顆 LED 換色
+  const CAM_TAU = { 10: 0.003, 30: 0.003, 100: 0.003, 300: 0.0015, 1000: 0.0005 };
   let simT = 0, last = performance.now();
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const cam = ui.view === 'cam';
-    simT += dt * (cam ? 0.01 : 1);
+    const step = cam ? dt / ui.slow : dt, camTau = CAM_TAU[ui.slow];
+    simT += step;
 
+    // 慢動作只放慢旋轉，影像內容維持正常速度，否則看起來像停住
     Content.render(ui.content, calm ? 0.6 : now / 1000);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, Content.canvas);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -141,9 +145,9 @@
     f('uRotor', (simT / d.T % 1) * 2 * Math.PI);
     f('uPwm', d.led.pwm); f('uPwmPhase', simT * d.led.pwm % 1);
     // 人眼模式取兩個影格的平均，減少和螢幕更新率產生的假閃爍
-    f('uWindow', cam ? Math.max(dt * 0.01, d.T * 0.004) : 1 / 30);
-    f('uEye', cam ? CAM_TAU : EYE_TAU);
-    f('uGain', 0.75 / d.rimCoverage * (cam ? 3 * CAM_TAU / d.T : 1));
+    f('uWindow', cam ? Math.max(step, Math.min(d.T * 0.004, camTau / 5)) : 1 / 30);
+    f('uEye', cam ? camTau : EYE_TAU);
+    f('uGain', 0.75 / d.rimCoverage * (cam ? 3 * camTau / d.T : 1));
     f('uLod', Math.max(0, Math.log2(d.ringPitch / (2 * d.R / Content.canvas.width))));
     gl.uniform1i(U.uN, d.perArm); gl.uniform1i(U.uArms, cfg.arms);
     gl.uniform1i(U.uMode, { eye: 0, cam: 1, steady: 2, source: 3 }[ui.view]);
@@ -157,7 +161,6 @@
   const form = $('form');
   const CAPTIONS = {
     eye: '殘影疊加後的即時畫面，包含閃爍和亮度調變。',
-    cam: '時間放慢 100 倍，看得到每支臂依序點亮的位置。',
     steady: '排除閃爍，只看同心圓間距和角度格數造成的清晰度。',
     source: '送進風扇之前的影像，供對照。',
   };
@@ -196,9 +199,13 @@
     ];
     $('stats').replaceChildren(...rows.map(([k, v]) => { const x = el('div'); x.append(el('dt', k), el('dd', v)); return x; }));
 
-    for (const g of ['view', 'content'])
-      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === ui[g]);
-    if (gl) $('caption').textContent = CAPTIONS[ui.view];
+    for (const g of ['view', 'content', 'slow'])
+      for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === String(ui[g]));
+    $('slow').hidden = ui.view !== 'cam';
+    const secs = d.T * ui.slow;
+    if (gl) $('caption').textContent = ui.view === 'cam'
+      ? `時間放慢 ${ui.slow} 倍。實際轉一圈 ${(d.T * 1000).toFixed(0)} ms，這裡要 ${secs < 10 ? secs.toFixed(1) : secs.toFixed(0)} 秒。影像動畫維持正常速度。`
+      : CAPTIONS[ui.view];
   }
 
   form.addEventListener('input', e => {
@@ -208,6 +215,7 @@
   });
   form.addEventListener('submit', e => e.preventDefault());
   $('view').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { ui.view = v; refresh(); } });
+  $('slow').addEventListener('click', e => { const v = e.target.dataset.v; if (v) { ui.slow = +v; refresh(); } });
   $('content').addEventListener('click', e => {
     const v = e.target.dataset.v;
     if (v === 'image') $('file').click();
