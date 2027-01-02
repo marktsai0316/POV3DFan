@@ -1,5 +1,7 @@
 # POV3DFan：風扇式 LED 全息顯示
 
+## [點我開始玩](https://marktsai0316.github.io/POV3DFan/)
+
 旋轉的 LED 臂利用視覺殘影畫出懸浮影像。目前階段是電腦模擬，還沒有韌體。
 
 ![POV3DFan 模擬器介面](docs/images/simulator.png)
