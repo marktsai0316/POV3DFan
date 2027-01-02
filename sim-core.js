@@ -26,6 +26,8 @@
     fine: { name: '自製 PCB 進階版', led: 'pcb_2020', arms: 4, interlace: 2, rpm: 1200, lines: 2, mhz: 20, slices: 360, diameter: 300, hub: 15 },
   };
 
+  // 風扇後方的消光黑板：反射率為消光黑漆的約略值，每邊比燈臂多 50 mm
+  const BOARD = { reflect: 0.05, margin: 50 };
   const ARM_WIDTH = 0.010;  // m，估算風阻與背景遮擋用
   const DRAG_CD = 1.5;      // 扁平臂面的阻力係數，粗估
   const AIR = 1.2;          // kg/m³
@@ -114,5 +116,5 @@
     return out;
   }
 
-  return { LEDS, ledLabel, PRESETS, validInterlace, armOffset, updateTime, compute, findings };
+  return { BOARD, LEDS, ledLabel, PRESETS, validInterlace, armOffset, updateTime, compute, findings };
 });

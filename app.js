@@ -24,7 +24,7 @@
   uniform int uN, uArms, uMode;      // uMode 0 人眼、1 攝影機、2 長曝光、3 原圖
   uniform float uOff[6];
   uniform sampler2D uBg;
-  uniform float uBgLum, uView, uArmW;  // 背景亮度以畫面白色的線性值表示，0 代表沒有背景
+  uniform float uBgLum, uView, uArmW, uBoard, uBoardR;  // 背景亮度以畫面白色的線性值表示，0 代表沒有背景
   uniform bool uComp;
   out vec4 o;
 
@@ -98,6 +98,7 @@
         // 光只會相加：沒發光的地方透出背景，再扣掉燈臂和圓心擋住的部分
         vec2 uv = gl_FragCoord.xy / uPx;
         vec3 b = toLin(texture(uBg, vec2(uv.x, 1.0 - uv.y)).rgb) * uBgLum;
+        if (max(abs(p.x), abs(p.y)) < uBoard) b = vec3(uBoardR * uBgLum);
         float r = length(p);
         if (r < uHub - 2.0) b = vec3(0.003);
         else if (r < uR) {
@@ -142,6 +143,8 @@
     gl.uniform1i(U.uBg, 1);
   }
 
+  const envLum = () => 10 ** (ui.lum / 10);  // 環境中白色處的亮度 cd/m²
+
   function setBackground(kind) {
     ui.bg = kind;
     if (gl && kind !== 'none') {
@@ -185,8 +188,9 @@
     f('uGain', 0.75 / d.rimCoverage * (cam ? 3 * camTau / d.T : 1));
     f('uLod', Math.max(0, Math.log2(d.ringPitch / (2 * d.R / Content.canvas.width))));
     // 影像的白色在畫面上是 0.75，對應 d.nits，背景照同一比例換算。有背景時視野拉遠，看得到四周
-    const shown = cfg.bg > 0 && ui.view !== 'source';
-    f('uBgLum', shown ? 0.75 * cfg.bg / d.nits : 0); f('uView', shown ? 1.25 : 1.03); f('uArmW', d.armWidth);
+    const shown = ui.bg !== 'none' && ui.view !== 'source', board = ui.bg === 'board';
+    f('uBgLum', shown ? 0.75 * envLum() / d.nits : 0); f('uView', !shown ? 1.03 : board ? 1.6 : 1.25);
+    f('uBoard', board ? d.R + SimCore.BOARD.margin : 0); f('uBoardR', SimCore.BOARD.reflect); f('uArmW', d.armWidth);
     gl.uniform1i(U.uN, d.perArm); gl.uniform1i(U.uArms, cfg.arms);
     gl.uniform1i(U.uMode, { eye: 0, cam: 1, steady: 2, source: 3 }[ui.view]);
     gl.uniform1i(U.uComp, cfg.comp ? 1 : 0);
@@ -210,7 +214,8 @@
     for (const o of form.elements.interlace.options) o.disabled = !SimCore.validInterlace(cfg.arms, +o.value);
     // 臂數改變後不能用的倍數，降到仍可用的最大值
     while (!SimCore.validInterlace(cfg.arms, cfg.interlace)) cfg.interlace--;
-    cfg.bg = ui.bg === 'none' ? 0 : 10 ** (ui.lum / 10);
+    const env = envLum(), board = ui.bg === 'board';
+    cfg.bg = ui.bg === 'none' ? 0 : env * (board ? SimCore.BOARD.reflect : 1);
     d = SimCore.compute(cfg);
 
     for (const k of ['led', 'arms', 'interlace', 'rpm', 'diameter', 'hub', 'slices', 'mhz', 'lines']) form.elements[k].value = cfg[k];
@@ -244,8 +249,10 @@
     $('slow').hidden = ui.view !== 'cam';
     $('word').hidden = ui.content !== 'word';
     $('lum').hidden = ui.bg === 'none';
-    const place = [[3, '暗室'], [30, '夜間室內'], [100, '明亮室內'], [300, '窗邊'], [Infinity, '戶外']].find(x => cfg.bg <= x[0])[1];
-    $('lum').querySelector('output').textContent = `${cfg.bg.toFixed(0)} cd/m²，約${place}`;
+    const place = [[3, '暗室'], [30, '夜間室內'], [100, '明亮室內'], [300, '窗邊'], [Infinity, '戶外']].find(x => env <= x[0])[1];
+    $('lum').querySelector('output').textContent = board
+      ? `約${place}，黑板 ${cfg.bg.toFixed(cfg.bg < 10 ? 1 : 0)} cd/m²`
+      : `${env.toFixed(0)} cd/m²，約${place}`;
     const secs = d.T * ui.slow;
     if (gl) $('caption').textContent = ui.view === 'cam'
       ? `時間放慢 ${ui.slow} 倍。實際轉一圈 ${(d.T * 1000).toFixed(0)} ms，這裡要 ${secs < 10 ? secs.toFixed(1) : secs.toFixed(0)} 秒。影像動畫維持正常速度。`

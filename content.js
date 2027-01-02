@@ -244,7 +244,7 @@ const Content = (() => {
   return {
     canvas,
     // 背景只在切換時上傳一次，不必每個影格重畫
-    background: kind => kind === 'room' ? room : photo,
+    background: kind => kind === 'photo' ? photo : room,
     async loadBackground(file) {
       const img = await createImageBitmap(file), S = 1024, k = S / Math.min(img.width, img.height);
       const c = document.createElement('canvas');

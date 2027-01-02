@@ -100,6 +100,7 @@ test('背景遮擋比例與過亮提示', () => {
   assert.equal(level(20), 'ok');
   assert.equal(level(60), 'warn');        // 影像約 340 cd/m²
   assert.equal(level(200), 'bad');
+  assert.equal(level(200 * C.BOARD.reflect), 'ok');   // 同樣的環境，後方加消光黑板
 });
 
 test('無法整除的交錯設定退回不交錯', () => {
