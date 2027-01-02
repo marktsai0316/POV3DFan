@@ -103,7 +103,43 @@ const Content = (() => {
   }
   setWord('');
 
+  // 環狀文字：沿外圈排一圈，短的重複排滿，長的自動縮小。位置只在文字改變時重算
+  const RING_OUT = 248, RING_FONT = 96, FONT = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
+  let ring = null;
+  function setRing(value) {
+    const chars = Array.from((value.trim() || 'POV3DFan 全息風扇') + ' • ');
+    ctx.font = `bold 100px ${FONT}`;
+    const widths = chars.map(c => ctx.measureText(c).width / 100);     // 以字級為單位
+    const sum = widths.reduce((a, b) => a + b, 0), around = 2 * Math.PI;
+    // 字中心的半徑是 RING_OUT − 0.55 × 字級，由此解出重複 n 次剛好排滿的字級
+    const fit = n => around * RING_OUT / (n * sum + around * 0.55);
+    let n = 1;
+    while (fit(n + 1) >= RING_FONT) n++;
+    const size = Math.min(RING_FONT, fit(n));
+    const glyphs = [];
+    let at = 0;
+    for (let k = 0; k < n; k++) chars.forEach((c, i) => {
+      glyphs.push({ c, angle: (at + widths[i] / 2) / (n * sum) * around });
+      at += widths[i];
+    });
+    ring = { size, radius: RING_OUT - size * 0.55, glyphs };
+  }
+  setRing('');
+
   const draw = {
+    ring(t) {
+      ctx.font = `bold ${ring.size}px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const { c, angle } of ring.glyphs) {
+        ctx.save();
+        ctx.translate(H, H);
+        ctx.rotate(angle - t * 0.35);                                   // 逆時針轉，上方的字由右往左移
+        ctx.fillStyle = `hsl(${angle * 180 / Math.PI} 95% 64%)`;
+        ctx.fillText(c, 0, -ring.radius);
+        ctx.restore();
+      }
+    },
     word(t) {
       // 左右擺動而不轉整圈，正面一直看得到，字不會左右相反
       const ay = 0.75 * Math.sin(t * 0.9), ax = 0.18 + 0.1 * Math.sin(t * 0.6), scale = H * 0.95;
@@ -258,6 +294,7 @@ const Content = (() => {
       draw[kind](t);
     },
     setWord,
+    setRing,
     async load(file) { image = await createImageBitmap(file); },
   };
 })();

@@ -248,6 +248,7 @@
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === String(ui[g]));
     $('slow').hidden = ui.view !== 'cam';
     $('word').hidden = ui.content !== 'word';
+    $('ring').hidden = ui.content !== 'ring';
     $('lum').hidden = ui.bg === 'none';
     const place = [[3, '暗室'], [30, '夜間室內'], [100, '明亮室內'], [300, '窗邊'], [Infinity, '戶外']].find(x => env <= x[0])[1];
     $('lum').querySelector('output').textContent = board
@@ -286,6 +287,7 @@
     catch { $('caption').textContent = `無法讀取「${file.name}」，請改用 PNG、JPG 或 WebP。`; }
   });
   $('word').addEventListener('input', e => Content.setWord(e.target.value));
+  $('ring').addEventListener('input', e => Content.setRing(e.target.value));
   $('file').addEventListener('change', async e => {
     const file = e.target.files[0];
     e.target.value = '';
