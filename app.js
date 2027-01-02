@@ -22,7 +22,7 @@
   uniform sampler2D uImg;
   uniform float uPx, uR, uHub, uPitch, uAp, uSlices, uT, uOmega, uRotor, uWindow, uEye, uGain, uPwm, uPwmPhase, uLod;
   uniform int uN, uArms, uMode;      // uMode 0 人眼、1 攝影機、2 長曝光、3 原圖
-  uniform vec4 uOff;
+  uniform float uOff[6];
   uniform bool uComp;
   out vec4 o;
 
@@ -148,7 +148,7 @@
     gl.uniform1i(U.uN, d.perArm); gl.uniform1i(U.uArms, cfg.arms);
     gl.uniform1i(U.uMode, { eye: 0, cam: 1, steady: 2, source: 3 }[ui.view]);
     gl.uniform1i(U.uComp, cfg.comp ? 1 : 0);
-    gl.uniform4f(U.uOff, ...[0, 1, 2, 3].map(a => SimCore.armOffset(a, d.interlace)));
+    gl.uniform1fv(U.uOff, [0, 1, 2, 3, 4, 5].map(a => SimCore.armOffset(a, d.interlace)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     requestAnimationFrame(frame);
   }
@@ -163,11 +163,12 @@
   };
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 
-  for (const [k, v] of Object.entries(SimCore.LEDS)) form.elements.led.append(new Option(v.name, k));
+  for (const [k, v] of Object.entries(SimCore.LEDS)) form.elements.led.append(new Option(SimCore.ledLabel(v), k));
 
   function refresh() {
     for (const o of form.elements.interlace.options) o.disabled = !SimCore.validInterlace(cfg.arms, +o.value);
-    if (!SimCore.validInterlace(cfg.arms, cfg.interlace)) cfg.interlace = cfg.arms;
+    // 臂數改變後不能用的倍數，降到仍可用的最大值
+    while (!SimCore.validInterlace(cfg.arms, cfg.interlace)) cfg.interlace--;
     d = SimCore.compute(cfg);
 
     for (const k of ['led', 'arms', 'interlace', 'rpm', 'diameter', 'hub', 'slices', 'mhz', 'lines']) form.elements[k].value = cfg[k];
@@ -226,7 +227,7 @@
     b.setAttribute('aria-label', `套用${p.name}`);
     b.addEventListener('click', () => { const { name, ...rest } = p; Object.assign(cfg, rest); refresh(); });
     td.append(b);
-    tr.append(...[p.name, `${x.led.name}，${p.arms} 臂，${p.rpm} RPM`, x.total, x.rings, x.slices, `${x.ringHz.toFixed(0)} Hz`, `${Math.round(x.nits / 10) * 10} cd/m²`, `${x.peakA.toFixed(1)} A`].map(t => el('td', t)), td);
+    tr.append(...[p.name, `${SimCore.ledLabel(x.led)}，${p.arms} 臂，${p.rpm} RPM`, x.total, x.rings, x.slices, `${x.ringHz.toFixed(0)} Hz`, `${Math.round(x.nits / 10) * 10} cd/m²`, `${x.peakA.toFixed(1)} A`].map(t => el('td', t)), td);
     $('presets').append(tr);
   }
 

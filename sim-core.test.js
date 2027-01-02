@@ -29,8 +29,8 @@ test('WS2812B 受傳輸時間限制', () => {
 
 test('所有 LED 都落在輪轂與外緣之間', () => {
   for (const led of Object.keys(C.LEDS))
-    for (const arms of [1, 2, 4])
-      for (const interlace of [1, 2, 4])
+    for (const arms of [1, 2, 3, 4, 5, 6])
+      for (const interlace of [1, 2, 3, 4, 5])
         for (const [diameter, hub] of [[150, 5], [150, 40], [300, 5], [300, 15], [500, 40]]) {
           const d = C.compute({ ...C.PRESETS.rec, led, arms, interlace, diameter, hub });
           for (let a = 0; a < arms; a++) {
@@ -54,10 +54,42 @@ test('縮小圓心會多裝燈並縮小黑洞', () => {
 });
 
 test('交錯後的同心圓等距且不重複', () => {
-  for (const m of [1, 2, 4]) {
-    const offs = [...new Set([0, 1, 2, 3].map(a => C.armOffset(a, m)))].sort();
+  for (const [arms, m] of [[4, 1], [4, 2], [4, 4], [3, 3], [5, 5], [6, 2], [6, 3]]) {
+    const offs = [...new Set(Array.from({ length: arms }, (_, a) => C.armOffset(a, m)))].sort();
     assert.deepEqual(offs, Array.from({ length: m }, (_, i) => i / m));
   }
+});
+
+test('3 倍交錯的圈數、更新率與平衡', () => {
+  const three = C.compute({ ...C.PRESETS.rec, arms: 3, interlace: 3 });
+  assert.equal(three.total, 81);          // (150 - 0.8 - 3.33 - 15) / 5 = 26.17，每臂 27 顆
+  assert.equal(three.rings, 81);
+  near(three.ringPitch, 5 / 3, 1e-9);
+  near(three.ringHz, 20, 1e-9);
+  assert.equal(three.perLine, 54);        // 兩條資料線分 3 支臂，其中一條要推 2 支
+  const cfg = { ...C.PRESETS.rec, arms: 6, interlace: 3 }, six = C.compute(cfg);
+  assert.equal(six.total, 162);
+  near(six.ringHz, 40, 1e-9);
+  for (let a = 0; a < 3; a++) assert.equal(C.armOffset(a, 3), C.armOffset(a + 3, 3));  // 相對的兩臂相同
+  assert.equal(C.findings(cfg, six)[0].level, 'ok');
+  const tight = { ...cfg, hub: 5 };
+  assert.ok(C.findings(tight, C.compute(tight)).some(f => f.text.includes('互相卡住')));
+});
+
+test('5 支臂只能不交錯或 5 倍交錯', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].filter(m => C.validInterlace(5, m)), [1, 5]);
+  const d = C.compute({ ...C.PRESETS.rec, arms: 5, interlace: 5 });
+  assert.equal(d.total, 135);             // (150 - 0.8 - 4 - 15) / 5 = 26.04，每臂 27 顆
+  assert.equal(d.rings, 135);
+  near(d.ringPitch, 1, 1e-9);
+  near(d.ringHz, 20, 1e-9);
+});
+
+test('圓心太小時提示燈條互卡', () => {
+  const jam = (arms, hub) => { const c = { ...C.PRESETS.rec, arms, interlace: 1, hub }; return C.findings(c, C.compute(c)).some(f => f.text.includes('互相卡住')); };
+  for (const arms of [1, 2, 3, 4]) assert.ok(!jam(arms, 5));
+  assert.ok(jam(5, 5) && !jam(5, 6));
+  assert.ok(jam(6, 6) && !jam(6, 7));
 });
 
 test('無法整除的交錯設定退回不交錯', () => {

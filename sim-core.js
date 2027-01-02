@@ -9,11 +9,15 @@
   // cd：單顆全白光強（粗估）；pwm：亮度調變頻率 Hz
   const LEDS = {
     apa102_2020: { name: 'APA102-2020 燈條 200 顆/m', pitch: 5, aperture: 1.6, mA: 20, cd: 0.4, pwm: 20000, clocked: true },
+    apa102_2020_250: { name: 'APA102-2020 燈條 250 顆/m', pitch: 4, aperture: 1.6, mA: 20, cd: 0.4, pwm: 20000, clocked: true },
     apa102_5050: { name: 'APA102 燈條 144 顆/m', pitch: 1000 / 144, aperture: 4, mA: 60, cd: 1.2, pwm: 20000, clocked: true },
     sk9822_5050: { name: 'SK9822 燈條 144 顆/m', pitch: 1000 / 144, aperture: 4, mA: 60, cd: 1.2, pwm: 4700, clocked: true },
     ws2812b: { name: 'WS2812B 燈條 144 顆/m', pitch: 1000 / 144, aperture: 4, mA: 60, cd: 1.2, pwm: 2000, clocked: false },
-    pcb_2020: { name: '自製 PCB，APA102-2020，燈距 2.5 mm', pitch: 2.5, aperture: 1.6, mA: 20, cd: 0.4, pwm: 20000, clocked: true },
+    pcb_2020: { name: '自製 PCB，APA102-2020', pitch: 2.5, aperture: 1.6, mA: 20, cd: 0.4, pwm: 20000, clocked: true },
   };
+
+  // 選單與比較表用的名稱，燈距直接取自 pitch，兩者不會不一致
+  function ledLabel(led) { return `${led.name}，燈距 ${+led.pitch.toFixed(2)} mm`; }
 
   const PRESETS = {
     rec: { name: '建議原型', led: 'apa102_2020', arms: 4, interlace: 2, rpm: 1200, lines: 2, mhz: 20, slices: 360, diameter: 300, hub: 15 },
@@ -32,8 +36,10 @@
 
   // 第 a 支臂的 LED 往內偏移幾分之幾個燈距
   function armOffset(a, interlace) {
-    const order = interlace === 4 ? [0, 2, 1, 3] : [0, 1];
-    return interlace === 1 ? 0 : order[a % interlace] / interlace;
+    // 4、5 倍時打散順序，相鄰的臂不連續往內移，重心較不偏
+    const order = { 4: [0, 2, 1, 3], 5: [0, 2, 4, 1, 3] }[interlace];
+    const i = a % interlace;
+    return (order ? order[i] : i) / interlace;
   }
 
   function updateTime(led, count, mhz) {
@@ -59,7 +65,7 @@
     const omega = 2 * Math.PI * revHz;
     const ringHz = revHz * cfg.arms / interlace;
 
-    const perLine = Math.ceil(total / cfg.lines);
+    const perLine = Math.ceil(cfg.arms / cfg.lines) * perArm;   // 一支臂只接一條資料線
     const tUpdate = updateTime(led, perLine, cfg.mhz);
     const maxSlices = Math.floor(T / tUpdate + 1e-9);
     const slices = Math.max(1, Math.min(cfg.slices, maxSlices));
@@ -95,9 +101,12 @@
     if (d.tipSpeed > 25) add('bad', `外緣速度 ${d.tipSpeed.toFixed(0)} m/s，超過本模擬器設的 25 m/s 原型上限。請降低轉速或直徑。`);
     if (d.led.pwm < 3000) add('warn', `LED 亮度調變只有約 ${(d.led.pwm / 1000).toFixed(0)} kHz，快速移動時暗色會斷成虛線。`);
     if (d.hub < 10) add('warn', `圓心半徑 ${d.hub} mm 放不下馬達和電路板，必須裝在燈臂後方。`);
+    // 5 mm 寬燈條不互卡時，內端離軸心至少 2.5/tan(180°/臂數)，再加半個燈距 2.5 mm
+    const minHub = Math.ceil(2.5 / Math.tan(Math.PI / cfg.arms) + 2.5 - 1e-9);
+    if (d.hub < minHub) add('warn', `${cfg.arms} 支臂時，5 mm 寬的燈條會在中心互相卡住，圓心半徑至少要約 ${minHub} mm。`);
     if (!out.length) add('ok', '更新率、角度格數和外緣速度都在目標範圍內。');
     return out;
   }
 
-  return { LEDS, PRESETS, validInterlace, armOffset, updateTime, compute, findings };
+  return { LEDS, ledLabel, PRESETS, validInterlace, armOffset, updateTime, compute, findings };
 });
