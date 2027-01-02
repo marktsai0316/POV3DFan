@@ -44,7 +44,97 @@ const Content = (() => {
     return quads;
   })();
 
+  // 立體字：先把字畫成點陣，描出輪廓，再往後拉出厚度。只在文字改變時重做
+  const DEPTH = 0.28;
+  let word = [];
+
+  // 依儲存格四角是否在字內，列出輪廓線段（邊 0 上、1 右、2 下、3 左），字永遠在行進方向左側
+  const MARCH = [[], [2, 3], [1, 2], [1, 3], [0, 1], [0, 1, 2, 3], [0, 2], [0, 3],
+    [3, 0], [2, 0], [3, 0, 1, 2], [1, 0], [3, 1], [2, 1], [3, 2], []];
+  function outline(alpha) {
+    const at = (x, y) => alpha[(y * SIZE + x) * 4 + 3], next = new Map(), pos = new Map();
+    for (let y = 0; y < SIZE - 1; y++) for (let x = 0; x < SIZE - 1; x++) {
+      const tl = at(x, y), tr = at(x + 1, y), br = at(x + 1, y + 1), bl = at(x, y + 1);
+      const seg = MARCH[(tl > 127) * 8 + (tr > 127) * 4 + (br > 127) * 2 + (bl > 127)];
+      if (!seg.length) continue;
+      const mix = (a, b) => (127.5 - a) / (b - a), k = (y * SIZE + x) * 2;
+      const id = [k, k + 3, k + 2 * SIZE, k + 1];
+      const point = [() => [x + mix(tl, tr), y], () => [x + 1, y + mix(tr, br)], () => [x + mix(bl, br), y + 1], () => [x, y + mix(tl, bl)]];
+      for (let i = 0; i < seg.length; i += 2) { next.set(id[seg[i]], id[seg[i + 1]]); pos.set(id[seg[i]], point[seg[i]]()); }
+    }
+    const loops = [];
+    while (next.size) {
+      const loop = [];
+      for (let k = next.keys().next().value; next.has(k);) { loop.push(pos.get(k)); const n = next.get(k); next.delete(k); k = n; }
+      loops.push(loop);
+    }
+    return loops;
+  }
+  // 去掉幾乎在同一直線上的點（Douglas–Peucker）
+  function simplify(pts, tol) {
+    if (pts.length < 3) return pts;
+    const a = pts[0], b = pts[pts.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    let far = 0, best = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const ex = pts[i][0] - a[0], ey = pts[i][1] - a[1];
+      const dist = len > 1e-6 ? Math.abs(ex * dy - ey * dx) / len : Math.hypot(ex, ey);
+      if (dist > best) { best = dist; far = i; }
+    }
+    return best <= tol ? [a, b] : [...simplify(pts.slice(0, far + 1), tol).slice(0, -1), ...simplify(pts.slice(far), tol)];
+  }
+
+  function setWord(value) {
+    const lines = value.trim().split(/\s+/).filter(Boolean).slice(0, 3);
+    if (!lines.length) lines.push('全息', '3D');
+    const c = document.createElement('canvas');
+    c.width = c.height = SIZE;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const font = px => `900 ${px}px "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif`;
+    const gap = 1.2, top = -(lines.length - 1) / 2 * gap;   // 單位是字高
+    g.font = font(100);
+    // 每行四個角都要留在圓內，擺動時才不會被切掉
+    const reach = Math.max(...lines.map((s, i) => Math.hypot(g.measureText(s).width / 200, Math.abs(top + i * gap) + 0.45)));
+    const px = Math.min(0.86 * H / reach, 250);
+    g.font = font(px); g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((s, i) => g.fillText(s, H, H + (top + i * gap) * px));
+    word = outline(g.getImageData(0, 0, SIZE, SIZE).data)
+      .map(loop => simplify([...loop, loop[0]], 0.4).slice(0, -1).map(([x, y]) => [(x - H) / H, (H - y) / H]))
+      .filter(loop => loop.length > 2);
+  }
+  setWord('');
+
   const draw = {
+    word(t) {
+      // 左右擺動而不轉整圈，正面一直看得到，字不會左右相反
+      const ay = 0.75 * Math.sin(t * 0.9), ax = 0.18 + 0.1 * Math.sin(t * 0.6), scale = H * 0.95;
+      const sides = [];
+      const front = word.map(loop => loop.map(([x, y]) => rotate([x, y, DEPTH / 2], ax, ay)));
+      word.forEach((loop, l) => {
+        const back = loop.map(([x, y]) => rotate([x, y, -DEPTH / 2], ax, ay));
+        loop.forEach((a, i) => {
+          const j = (i + 1) % loop.length, b = loop[j], p = front[l][i];
+          const n = rotate(unit([b[1] - a[1], a[0] - b[0], 0]), ax, ay);
+          if (n[0] * -p[0] + n[1] * -p[1] + n[2] * (4 - p[2]) <= 0) return;   // 背向觀看者
+          sides.push({ p: [p, front[l][j], back[j], back[i]], n, z: p[2] + front[l][j][2] + back[j][2] + back[i][2] });
+        });
+      });
+      sides.sort((a, b) => a.z - b.z).forEach(({ p, n }) => {
+        const light = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+        ctx.fillStyle = ctx.strokeStyle = `hsl(212 95% ${9 + 24 * light}%)`;
+        path(p.map(v => project(v, scale)));
+        ctx.fill(); ctx.stroke();
+      });
+      // 正面永遠在最前面，最後畫
+      const fill = ctx.createLinearGradient(0, H * 0.35, 0, H * 1.65);
+      fill.addColorStop(0, '#fff0a0'); fill.addColorStop(1, '#ff9a1f');
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      for (const loop of front) {
+        loop.forEach((v, i) => { const q = project(v, scale); i ? ctx.lineTo(...q) : ctx.moveTo(...q); });
+        ctx.closePath();
+      }
+      ctx.fill('evenodd');
+    },
     knot(t) {
       const ax = -0.5 + 0.25 * Math.sin(t * 0.6), ay = t * 0.8;
       knot.map(q => {
@@ -120,6 +210,7 @@ const Content = (() => {
       ctx.fillRect(0, 0, SIZE, SIZE);
       draw[kind](t);
     },
+    setWord,
     async load(file) { image = await createImageBitmap(file); },
   };
 })();

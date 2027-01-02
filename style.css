@@ -40,6 +40,9 @@ label { display: block; font-size: 14px; }
 output { float: right; color: var(--accent); font-variant-numeric: tabular-nums; }
 select, input[type=range] { width: 100%; display: block; margin-top: 4px; font: inherit; accent-color: var(--accent); }
 select { background: var(--room); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+.word { max-width: 340px; }
+.word[hidden] { display: none; }
+.word input { width: 100%; display: block; margin-top: 4px; font: inherit; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
 .check { display: flex; gap: 8px; align-items: center; }
 .check input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
 

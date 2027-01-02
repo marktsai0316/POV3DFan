@@ -30,11 +30,13 @@
     <div class="seg" id="content" role="group" aria-label="顯示內容">
       <button type="button" data-v="knot">立體環結</button>
       <button type="button" data-v="cube">立方體</button>
+      <button type="button" data-v="word">立體字</button>
       <button type="button" data-v="text">文字</button>
       <button type="button" data-v="test">測試圖</button>
       <button type="button" data-v="image" id="pick">載入圖片…</button>
       <input type="file" id="file" accept="image/*" hidden>
     </div>
+    <label class="word" id="word" hidden>立體字內容（空格換行，最多 3 行）<input type="text" maxlength="16" value="全息 3D" autocomplete="off"></label>
   </section>
 
   <section class="panel" aria-label="參數與結果">

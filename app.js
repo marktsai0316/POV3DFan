@@ -202,6 +202,7 @@
     for (const g of ['view', 'content', 'slow'])
       for (const b of $(g).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === String(ui[g]));
     $('slow').hidden = ui.view !== 'cam';
+    $('word').hidden = ui.content !== 'word';
     const secs = d.T * ui.slow;
     if (gl) $('caption').textContent = ui.view === 'cam'
       ? `時間放慢 ${ui.slow} 倍。實際轉一圈 ${(d.T * 1000).toFixed(0)} ms，這裡要 ${secs < 10 ? secs.toFixed(1) : secs.toFixed(0)} 秒。影像動畫維持正常速度。`
@@ -221,6 +222,7 @@
     if (v === 'image') $('file').click();
     else if (v) { ui.content = v; refresh(); }
   });
+  $('word').addEventListener('input', e => Content.setWord(e.target.value));
   $('file').addEventListener('change', async e => {
     const file = e.target.files[0];
     e.target.value = '';
