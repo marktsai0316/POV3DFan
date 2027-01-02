@@ -10,15 +10,15 @@
 
 ### 示範影片
 
-[![示範影片：人眼所見的立體環結](docs/images/demo-poster.jpg)](docs/demo.mp4)
+[![示範影片：人眼所見的立體字](docs/images/demo-poster.jpg)](docs/demo.mp4)
 
-[觀看影片（MP4，22.5 秒，2.6 MB，無聲）](docs/demo.mp4)：人眼所見、放慢 100 倍，以及三種 LED 配置的清晰度比較。
+[觀看影片（MP4，31.5 秒，2.7 MB，無聲）](docs/demo.mp4)：立體字與立體環結、放慢 100 倍和 1000 倍、三種交錯配置，以及 WS2812B 和自製 PCB 的清晰度。
 
 ### 觀看方式（建議原型）
 
 | 人眼所見 | 高速攝影 1/100 | 長曝光 |
 |---|---|---|
-| ![殘影疊加成完整的立體環結](docs/images/view-eye.png) | ![四支臂掃過時留下的短暫光跡](docs/images/view-camera.png) | ![測試圖的色環、灰階與放射線](docs/images/view-long-exposure.png) |
+| ![殘影疊加成完整的立體環結](docs/images/view-eye.png) | ![四支臂掃過立體環結時留下的短暫光跡](docs/images/view-camera.png) | ![測試圖的色環、灰階與放射線](docs/images/view-long-exposure.png) |
 
 ### 立體字
 
